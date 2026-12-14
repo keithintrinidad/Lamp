@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lamp — Daily Readings Journal</title>
+<meta name="description" content="Today's Mass readings from Universalis with a Lectio Divina journal.">
+<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f6f1e7; --panel:#fffdf8; --ink:#2a2420; --muted:#7a6e62; --line:#e4dacb;
+  --accent:#8a2b2b; --gold:#b98a2e; --chip:#efe6d6; --field:#fffaf0;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --bar:56px;
+}
+[data-theme="dark"]{
+  --bg:#16130f; --panel:#1f1b16; --ink:#ece4d6; --muted:#a39684; --line:#3a332a;
+  --accent:#e08a7a; --gold:#d9b25a; --chip:#2b251e; --field:#1a1713;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+
+/* ---------- Top bar ---------- */
+header{flex:none;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;border-bottom:1px solid var(--line);background:var(--panel)}
+.row{display:flex;align-items:center;gap:6px}
+.brand{font-family:var(--serif);font-size:1.2rem;font-weight:600;letter-spacing:.02em;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand svg{width:22px;height:22px}
+.icon-btn{border:0;background:transparent;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--ink)}
+.icon-btn:hover,.icon-btn:focus-visible{background:var(--chip);outline:none}
+.icon-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.datenav{margin-top:6px;justify-content:space-between}
+.datenav .mid{flex:1;text-align:center;min-width:0}
+.datelabel{max-width:100%;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;background:transparent;padding:4px 6px;border-radius:8px}
+.datelabel:hover{background:var(--chip)}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:.85rem}
+.pill:hover{background:var(--chip)}
+#datePicker{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+
+/* ---------- Panes ---------- */
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr}
+.pane{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 24px}
+.pane-inner{max-width:680px;margin:0 auto}
+#journalPane{background:var(--panel)}
+body[data-tab="readings"] #journalPane{display:none}
+body[data-tab="journal"] #readingsPane{display:none}
+
+/* Bottom tabs: single (cover) screen only */
+nav.tabs{flex:none;display:flex;border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:transparent;padding:10px 0 12px;font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-selected="true"]{color:var(--accent);font-weight:600}
+
+/* Dual view: unfolded Fold, tablets, desktop. Readings left, journal right. */
+@media (min-width:720px){
+  body[data-tab] #journalPane, body[data-tab] #readingsPane{display:block}
+  main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  #journalPane{border-left:1px solid var(--line)}
+  nav.tabs{display:none}
+  .pane{padding:18px 22px 32px}
+}
+/* Devices that report a physical fold/hinge: line the panes up with the two halves */
+@media (horizontal-viewport-segments:2){
+  main{grid-template-columns:env(viewport-segment-width 0 0) env(viewport-segment-width 1 0);
+       column-gap:calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0))}
+}
+
+/* ---------- Readings ---------- */
+.dayhead{margin:2px 0 14px}
+.dayhead .date{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.dayhead .feast{font-family:var(--serif);font-size:1.35rem;line-height:1.3;margin-top:4px}
+.uni-btn{display:inline-flex;align-items:center;gap:7px;margin-top:10px;text-decoration:none;color:var(--accent);border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 13px 6px 10px;font-size:.85rem;font-weight:600}
+.uni-btn:hover{background:var(--chip)}
+.uni-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.check-row{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}
+.check-row input{margin-top:4px;accent-color:var(--accent)}
+.menu select{border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 10px;width:100%;margin:4px 0 2px}
+details.reading{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}
+#journalPane details.reading{background:var(--bg)}
+details.reading>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;align-items:baseline;gap:10px}
+details.reading>summary::-webkit-details-marker{display:none}
+summary .kind{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:700;flex:none;min-width:5.2em}
+summary .ref{font-weight:600;flex:1}
+summary .chev{transition:transform .2s;color:var(--muted)}
+details[open]>summary .chev{transform:rotate(90deg)}
+.reading .heading{font-style:italic;color:var(--muted);padding:0 14px 6px;font-family:var(--serif)}
+.reading .text{font-family:var(--serif);font-size:1.08rem;line-height:1.6;padding:0 14px 14px}
+.reading .text div,.reading .text p{margin:0 0 .55em}
+.reading.gospel{border-color:var(--gold)}
+.copyright{font-size:.75rem;color:var(--muted);margin-top:16px;line-height:1.5}
+.copyright a{color:var(--accent)}
+.status{padding:28px 10px;text-align:center;color:var(--muted);line-height:1.6}
+.status button{margin-top:10px}
+.selhint{font-size:.78rem;color:var(--muted);margin:4px 2px 12px}
+
+/* ---------- Journal ---------- */
+.jhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.jhead h2{font-family:var(--serif);font-weight:600;font-size:1.25rem;margin:0}
+.saved{font-size:.78rem;color:var(--muted);transition:opacity .3s}
+.step{margin:0 0 16px}
+.step label{display:block;font-weight:600;font-size:.92rem;margin-bottom:2px}
+.step label small{font-weight:500;color:var(--gold);text-transform:uppercase;letter-spacing:.08em;font-size:.7rem;margin-right:6px}
+.step .hint{font-size:.8rem;color:var(--muted);margin:0 0 6px}
+.step input,.step textarea{width:100%;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:10px 12px;font-family:var(--serif);font-size:1.02rem;line-height:1.5}
+.step textarea{min-height:92px;resize:vertical}
+.step input:focus,.step textarea:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:transparent}
+.word-row{display:flex;gap:6px}
+.word-row input{flex:1}
+.word-row .pill{flex:none;white-space:nowrap}
+.lastyear{border:1px dashed var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 16px;font-size:.9rem;background:var(--bg)}
+.lastyear b{color:var(--gold)}
+.lastyear a{color:var(--accent);cursor:pointer}
+.jactions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+
+/* ---------- Sheets (archive / about / menu) ---------- */
+dialog{border:0;border-radius:18px;padding:0;background:var(--panel);color:var(--ink);width:min(560px,94vw);max-height:86dvh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sheet{display:flex;flex-direction:column;max-height:86dvh}
+.sheet-head{display:flex;align-items:center;padding:12px 12px 8px 18px;border-bottom:1px solid var(--line)}
+.sheet-head h3{margin:0;margin-right:auto;font-family:var(--serif);font-size:1.15rem}
+.sheet-body{overflow-y:auto;padding:12px 18px 18px;line-height:1.55}
+.search{width:100%;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 12px;margin-bottom:10px}
+.entry{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.entry:hover{border-color:var(--gold)}
+.entry .d{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.entry .f{font-weight:600;margin:2px 0}
+.entry .w{font-family:var(--serif);font-style:italic;color:var(--muted)}
+.menu>button{display:block;width:100%;border:0;background:transparent;padding:12px 6px;border-bottom:1px solid var(--line);text-align:left}
+.menu>button:hover{background:var(--chip)}
+.menu small{display:block;color:var(--muted)}
+.menu .menu-label{display:block;width:100%;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.menu .menu-label:hover{background:var(--chip)}
+.menu .danger{color:var(--accent)}
+.small-note{font-size:.85rem;color:var(--muted);margin:4px 0 0}
+.status-line{font-size:.85rem;color:var(--muted);min-height:1.2em;margin:8px 6px}
+.field-row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.field-row input{flex:1;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 10px}
+.about-verse{font-family:var(--serif);font-style:italic;font-size:1.05rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:.88rem;opacity:0;pointer-events:none;transition:opacity .25s;z-index:10}
+.toast.show{opacity:1}
+@media (min-width:720px){.toast{bottom:24px}}
+</style>
+</head>
+<body data-tab="readings">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M12 3c2 2.6 3 4.3 3 5.8A3 3 0 0 1 12 12a3 3 0 0 1-3-3.2C9 7.3 10 5.6 12 3z" fill="var(--gold)" stroke="none"/><path d="M4 15h11.5a4 4 0 0 0 4-4h.5v1.5a5.5 5.5 0 0 1-5.5 5.5H9.5A5.5 5.5 0 0 1 4 15z" fill="var(--accent)" stroke="none"/><path d="M8 20.5h8" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<header>
+  <div class="row">
+    <div class="brand"><svg><use href="#i-lamp"/></svg>Lamp</div>
+    <button class="icon-btn" id="btnArchive" title="Journal archive" aria-label="Journal archive"><svg viewBox="0 0 24 24"><path d="M4 5h16v4H4zM5 9v10h14V9M10 13h4"/></svg></button>
+    <button class="icon-btn" id="btnMenu" title="Your reflections and settings" aria-label="Your reflections and settings"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+    <button class="icon-btn" id="btnTheme" title="Light / dark" aria-label="Toggle light or dark mode"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+    <button class="icon-btn" id="btnAbout" title="About" aria-label="About"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+  </div>
+  <div class="row datenav">
+    <button class="icon-btn" id="prevDay" aria-label="Previous day"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="mid">
+      <button class="datelabel" id="dateLabel" title="Pick a date"></button>
+      <input type="date" id="datePicker" aria-label="Pick a date">
+    </div>
+    <button class="pill" id="btnToday">Today</button>
+    <button class="pill" id="btnSunday" title="Prepare for next Sunday">Sunday</button>
+    <button class="icon-btn" id="nextDay" aria-label="Next day"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section class="pane" id="readingsPane" aria-label="Readings">
+    <div class="pane-inner" id="readings"></div>
+  </section>
+  <section class="pane" id="journalPane" aria-label="Journal">
+    <div class="pane-inner">
+      <div class="jhead"><h2>Reflect</h2><span class="saved" id="savedState"></span></div>
+      <div id="lastYear"></div>
+      <div id="gospelMirror"></div>
+
+      <div class="step">
+        <label for="fWord"><small>Lectio</small>A word or phrase that stayed with me</label>
+        <p class="hint">Read slowly. Select words in the readings, then tap “Use selection”.</p>
+        <div class="word-row">
+          <input id="fWord" autocomplete="off">
+          <button class="pill" id="btnUseSel">Use selection</button>
+        </div>
+      </div>
+      <div class="step">
+        <label for="fMeditatio"><small>Meditatio</small>What is God saying to me in this?</label>
+        <textarea id="fMeditatio"></textarea>
+      </div>
+      <div class="step">
+        <label for="fOratio"><small>Oratio</small>My prayer in response</label>
+        <textarea id="fOratio"></textarea>
+      </div>
+      <div class="step">
+        <label for="fContemplatio"><small>Contemplatio</small>Resting in His presence</label>
+        <p class="hint">Optional — anything you noticed in the silence.</p>
+        <textarea id="fContemplatio"></textarea>
+      </div>
+      <div class="step">
+        <label for="fResolution"><small>Actio</small>One thing to carry into today</label>
+        <input id="fResolution" autocomplete="off">
+      </div>
+      <div class="jactions">
+        <button class="pill" id="btnCopyEntry">Copy this reflection</button>
+      </div>
+      <p class="status-line" id="jStatus" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tabReadings" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"/></svg>Readings</button>
+  <button role="tab" id="tabJournal" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>Reflect</button>
+</nav>
+
+<dialog id="dlgArchive"><div class="sheet">
+  <div class="sheet-head"><h3>Journal</h3><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body">
+    <input class="search" id="archiveSearch" type="search" placeholder="Search your reflections…">
+    <div id="archiveList"></div>
+  </div>
+</div></dialog>
+
+<dialog id="dlgMenu"><div class="sheet">
+  <div class="sheet-head"><h3>Your reflections &amp; settings</h3><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body menu">
+    <div style="padding:4px 6px 10px">
+      <b>Your reflections</b>
+      <p class="small-note">Everything is stored on this device only, in the browser. Nothing is sent anywhere. Keep a backup now and then, especially before changing phones or clearing your browser.</p>
+    </div>
+    <button id="mCopyAll">Copy all reflections<small>Paste them anywhere to keep a copy</small></button>
+    <button id="mSaveTxt">Save as a text file<small>Every reflection, oldest first</small></button>
+    <button id="mBackup">Download a backup<small>A .json file you can restore on this or another device</small></button>
+    <label class="menu-label" for="restoreFile">Restore a backup<small>Replaces the reflections on this device</small></label>
+    <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+    <button id="mErase" class="danger">Erase all reflections</button>
+    <p class="status-line" id="dataStatus" role="status"></p>
+    <button id="mPreload">Download the coming week<small>Save the next 7 days of readings for offline use</small></button>
+    <div style="padding:12px 6px">
+      <b>Universalis app</b>
+      <label class="check-row"><input type="checkbox" id="uniShow"><span>Show the “Open in Universalis” button<br><small>On Android it opens your Universalis app; if the app isn't there, or on a computer, it opens the day's readings on universalis.com.</small></span></label>
+      <select id="uniPkg" aria-label="Which Universalis app">
+        <option value="com.universalis.android.universalis">Universalis (bought from Google Play)</option>
+        <option value="com.universalis.android.calendar">Catholic Calendar: Universalis (registration code)</option>
+      </select>
+    </div>
+    <div style="padding:12px 6px">
+      <b>Readings calendar</b>
+      <div class="field-row"><span>universalis.com/</span><input id="regionInput" spellcheck="false"><button class="pill" id="btnRegion">Save</button></div>
+      <small style="color:var(--muted)">“Caribbean” is the calendar used in Trinidad and Tobago. Change it only if you need another region's feasts.</small>
+    </div>
+  </div>
+</div></dialog>
+
+<dialog id="dlgAbout"><div class="sheet">
+  <div class="sheet-head"><h3>About Lamp</h3><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="about-verse">“Your word is a lamp to my feet and a light to my path.”<br>— Psalm 119:105</p>
+    <p>Lamp shows the day's Mass readings and gives you a quiet place to pray with them using Lectio Divina: read, meditate, pray, contemplate, and carry one thing into the day.</p>
+    <p>Your reflections stay on this device. Use <b>Your reflections &amp; settings</b> to copy them, save them as a text file, or download a backup.</p>
+    <p><b>Readings</b> come from <a href="https://universalis.com/" target="_blank" rel="noopener">Universalis</a> (Caribbean calendar) and remain under their copyright; see the notice under each day's readings.</p>
+    <p>Built by Claude using material provided by and under the guidance of Keith Francis.<br>
+    Licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</p>
+    <p style="color:var(--muted);font-size:.85rem">Version <span id="ver"></span></p>
+  </div>
+</div></dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const VERSION = "1.3.0";
+const LS = {
+  theme: "lamp.theme", region: "lamp.region", journal: "lamp.journal", uni: "lamp.universalisApp",
+  reading: (region, ymd) => `lamp.r.${region}.${ymd}`
+};
+const $ = s => document.querySelector(s);
+
+/* ---------- Storage helpers ---------- */
+function load(key, fallback){ try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } }
+function save(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch { return false; } }
+let region = load(LS.region, "Caribbean");
+let journal = load(LS.journal, {});
+
+/* ---------- Dates ---------- */
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+const fromYmd = s => new Date(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8));
+const isoOf = s => `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+const addDays = (s, n) => { const d = fromYmd(s); d.setDate(d.getDate()+n); return ymd(d); };
+const todayYmd = () => ymd(new Date());
+const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return ymd(d); };
+const longDate = s => fromYmd(s).toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+const shortDate = s => fromYmd(s).toLocaleDateString(undefined, {weekday:"short", day:"numeric", month:"short", year:"numeric"});
+
+let current = new URLSearchParams(location.search).get("d") || todayYmd();
+if (!/^\d{8}$/.test(current)) current = todayYmd();
+
+/* ---------- Sanitising Universalis HTML ---------- */
+const ALLOWED = new Set(["DIV","P","BR","I","EM","B","STRONG","SPAN","SUP","SUB","SMALL","U"]);
+function clean(html){
+  if (!html) return "";
+  const doc = new DOMParser().parseFromString(`<div id="r">${html}</div>`, "text/html");
+  const walk = node => {
+    [...node.childNodes].forEach(ch => {
+      if (ch.nodeType === 1) {
+        if (/^(SCRIPT|STYLE|IFRAME|OBJECT|TEMPLATE|NOSCRIPT)$/.test(ch.tagName)) { ch.remove(); return; }
+        if (!ALLOWED.has(ch.tagName)) { ch.replaceWith(doc.createTextNode(ch.textContent)); return; }
+        [...ch.attributes].forEach(a => ch.removeAttribute(a.name));
+        walk(ch);
+      } else if (ch.nodeType !== 3) ch.remove();
+    });
+  };
+  const root = doc.getElementById("r"); walk(root); return root.innerHTML;
+}
+const plain = html => { const d = document.createElement("div"); d.innerHTML = clean(html); return d.textContent.replace(/\s+/g," ").trim(); };
+
+function tidy(raw){
+  const part = r => r && r.source ? { source: plain(r.source), heading: plain(r.heading || ""), text: clean(r.text) } : null;
+  return {
+    date: plain(raw.date || ""), day: plain(raw.day || ""),
+    r1: part(raw.Mass_R1), ps: part(raw.Mass_Ps), r2: part(raw.Mass_R2),
+    ga: part(raw.Mass_GA), g: part(raw.Mass_G),
+    copyright: clean((raw.copyright && raw.copyright.text) || ""),
+    fetched: Date.now()
+  };
+}
+
+/* ---------- Universalis JSONP feed (one request at a time: it uses a single global callback) ---------- */
+let chain = Promise.resolve();
+function fetchFeed(day){
+  const p = chain.then(() => new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    const done = () => { clearTimeout(timer); window.universalisCallback = () => {}; s.remove(); };
+    const timer = setTimeout(() => { done(); reject(new Error("timeout")); }, 10000);
+    window.universalisCallback = data => { done(); resolve(data); };
+    s.onerror = () => { done(); reject(new Error("network")); };
+    s.src = `https://universalis.com/${encodeURIComponent(region)}/${day}/jsonpmass.js`;
+    document.head.appendChild(s);
+  }));
+  chain = p.catch(() => {});
+  return p;
+}
+async function getReadings(day, {force=false} = {}){
+  const key = LS.reading(region, day);
+  const cached = load(key, null);
+  if (cached && !force) return cached;
+  if (!navigator.onLine) throw new Error("offline");   // don't sit waiting when there's clearly no connection
+  const data = tidy(await fetchFeed(day));
+  if (!data.g && !data.r1) throw new Error("empty");
+  save(key, data);
+  return data;
+}
+function pruneReadings(){
+  const cutoff = addDays(todayYmd(), -21);
+  Object.keys(localStorage).forEach(k => {
+    const m = k.match(/^lamp\.r\.[^.]+\.(\d{8})$/);
+    if (m && m[1] < cutoff) localStorage.removeItem(k);
+  });
+}
+
+/* ---------- Rendering readings ---------- */
+const universalisLink = day => `https://universalis.com/${region.toLowerCase()}/${day}/mass.htm`;
+
+/* ---------- Open in the Universalis app ----------
+   A web page can't check whether an app is installed (Android only reveals apps that
+   name the website in their own settings, which Universalis doesn't do for this site).
+   So on Android the button uses a Chrome "intent" link: it opens the app if it's
+   installed and otherwise falls back to the day's readings on universalis.com. */
+let uni = Object.assign({show:true, pkg:"com.universalis.android.universalis"}, load(LS.uni, {}));
+const isAndroid = /Android/i.test(navigator.userAgent);
+function universalisHref(day){
+  const web = universalisLink(day);
+  if (!isAndroid) return web;
+  return `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${uni.pkg};S.browser_fallback_url=${encodeURIComponent(web)};end`;
+}
+function universalisButton(day){
+  if (!uni.show) return "";
+  return `<a class="uni-btn" href="${esc(universalisHref(day))}"${isAndroid ? "" : ' target="_blank" rel="noopener"'}
+    title="${isAndroid ? "Opens your Universalis app (on today). Change the date there for other days." : "Opens the day's readings on universalis.com"}">
+    <svg viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"/></svg>Open in Universalis</a>`;
+}
+function readingCard(kind, r, {open=false, gospel=false} = {}){
+  if (!r) return "";
+  return `<details class="reading${gospel ? " gospel" : ""}"${open ? " open" : ""}>
+    <summary><span class="kind">${kind}</span><span class="ref">${esc(r.source)}</span><span class="chev">›</span></summary>
+    ${r.heading ? `<div class="heading">${esc(r.heading)}</div>` : ""}
+    <div class="text">${r.text}</div></details>`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const wide = () => matchMedia("(min-width:720px)").matches;
+
+let currentData = null;
+async function showDay(day){
+  current = day;
+  history.replaceState(null, "", day === todayYmd() ? location.pathname : `?d=${day}`);
+  $("#dateLabel").textContent = wide() ? longDate(day) : shortDate(day);
+  $("#datePicker").value = isoOf(day);
+  $("#btnToday").style.display = day === todayYmd() ? "none" : "";
+  loadEntry(day); jStatus("");
+  const box = $("#readings");
+  currentData = null;
+  box.innerHTML = `<div class="status">Loading the readings…</div>`;
+  $("#gospelMirror").innerHTML = "";
+  try {
+    const d = await getReadings(day);
+    if (current !== day) return;
+    currentData = d;
+    const open = wide();
+    box.innerHTML = `
+      <div class="dayhead"><div class="date">${esc(longDate(day))}</div><div class="feast">${esc(d.day || d.date)}</div>${universalisButton(day)}</div>
+      <p class="selhint">Tap a reading to open it. Select a word or phrase to bring it into your reflection.</p>
+      ${readingCard("First reading", d.r1, {open})}
+      ${readingCard("Psalm", d.ps, {open})}
+      ${readingCard("Second reading", d.r2, {open})}
+      ${readingCard("Acclamation", d.ga, {open})}
+      ${readingCard("Gospel", d.g, {open:true, gospel:true})}
+      <div class="copyright">${d.copyright}<br>
+        <a href="${universalisLink(day)}" target="_blank" rel="noopener">Readings at Mass on Universalis ↗</a></div>`;
+    // On the single screen, the Gospel is mirrored above the journal so you can pray without switching tabs.
+    $("#gospelMirror").innerHTML = wide() ? "" : readingCard("Gospel", d.g, {gospel:true});
+    const e = journal[day];
+    if (e && (!e.feast || !e.gospel)) { e.feast = d.day; e.gospel = d.g ? d.g.source : ""; persist(false); }
+  } catch (err) {
+    if (current !== day) return;
+    box.innerHTML = `<div class="status">${navigator.onLine
+      ? "Couldn't reach Universalis just now."
+      : "You're offline, and this day's readings haven't been saved yet."}
+      <br>Your journal still works.<br><button class="pill" id="retry">Try again</button>
+      ${uni.show && isAndroid ? `<br>${universalisButton(day)}` : ""}</div>`;
+    $("#retry").onclick = () => showDay(day);
+  }
+}
+matchMedia("(min-width:720px)").addEventListener("change", () => showDay(current));
+
+/* ---------- Journal ---------- */
+const FIELDS = { word:"#fWord", meditatio:"#fMeditatio", oratio:"#fOratio", contemplatio:"#fContemplatio", resolution:"#fResolution" };
+function loadEntry(day){
+  const e = journal[day] || {};
+  for (const [k, sel] of Object.entries(FIELDS)) $(sel).value = e[k] || "";
+  $("#savedState").textContent = e.updated ? "Saved" : "";
+  const lyDay = (+day.slice(0,4) - 1) + day.slice(4);
+  const ly = journal[lyDay];
+  $("#lastYear").innerHTML = ly && hasContent(ly) ? `<div class="lastyear"><b>On this day last year</b><br>
+    ${ly.word ? `“${esc(ly.word)}”` : esc((ly.meditatio||"").slice(0,120))}<br>
+    <a data-go="${lyDay}">Open that reflection →</a></div>` : "";
+}
+const hasContent = e => Object.keys(FIELDS).some(k => (e[k] || "").trim());
+let saveTimer;
+function onEdit(){
+  $("#savedState").textContent = "Saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const e = journal[current] || {};
+    for (const [k, sel] of Object.entries(FIELDS)) e[k] = $(sel).value;
+    if (hasContent(e)) {
+      e.updated = Date.now();
+      if (currentData) { e.feast = currentData.day; e.gospel = currentData.g ? currentData.g.source : ""; }
+      journal[current] = e;
+    } else delete journal[current];
+    persist(true);
+  }, 400);
+}
+function persist(show){
+  const ok = save(LS.journal, journal);
+  if (show) $("#savedState").textContent = ok ? "Saved" : "Not saved — storage full";
+}
+Object.values(FIELDS).forEach(sel => $(sel).addEventListener("input", onEdit));
+
+// Remember the last text selected inside the readings, so it survives switching tabs on the cover screen.
+let lastSelection = "";
+document.addEventListener("selectionchange", () => {
+  const sel = getSelection();
+  if (!sel || sel.isCollapsed) return;
+  const node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+  if (node && node.closest(".reading .text")) lastSelection = sel.toString().replace(/\s+/g, " ").trim();
+});
+$("#btnUseSel").onclick = () => {
+  if (!lastSelection) { toast("Select a word or phrase in the readings first"); return; }
+  $("#fWord").value = lastSelection.length > 300 ? lastSelection.slice(0,300) + "…" : lastSelection;
+  onEdit(); toast("Added to Lectio");
+};
+
+/* ---------- Plain-text journal (same approach as the other prayer apps) ---------- */
+function entryText(day, e){
+  const out = [longDate(day) + (e.feast ? `: ${e.feast}` : "")];
+  if (e.gospel) out.push(`Gospel: ${e.gospel}`);
+  out.push(`Updated ${new Date(e.updated || Date.now()).toLocaleString()}.`);
+  const sec = (t, v) => { if ((v||"").trim()) out.push(`${t}\n${v.trim()}`); };
+  sec("Lectio (a word or phrase):", e.word);
+  sec("Meditatio:", e.meditatio);
+  sec("Oratio:", e.oratio);
+  sec("Contemplatio:", e.contemplatio);
+  sec("Actio (to carry into the day):", e.resolution);
+  return out.join("\n\n");
+}
+const filledDays = () => Object.keys(journal).filter(d => hasContent(journal[d])).sort();
+const journalText = () => filledDays().map(d => entryText(d, journal[d])).join("\n\n— — —\n\n");
+function download(name, text, type){
+  const blob = new Blob([text], {type}); const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+async function copyText(t, status){
+  try { await navigator.clipboard.writeText(t); status("Copied. Paste it anywhere to keep a copy."); }
+  catch { status("Copying isn't allowed here. Use Save as a text file instead."); }
+}
+const jStatus = m => { $("#jStatus").textContent = m; };
+const dataStatus = m => { $("#dataStatus").textContent = m; };
+$("#btnCopyEntry").onclick = () => {
+  const e = journal[current];
+  if (!e || !hasContent(e)) { jStatus("There's nothing written for this day yet."); return; }
+  copyText(entryText(current, e), jStatus);
+};
+
+/* ---------- Archive ---------- */
+function renderArchive(){
+  const q = $("#archiveSearch").value.trim().toLowerCase();
+  const days = Object.keys(journal).filter(d => hasContent(journal[d])).sort().reverse();
+  const hits = days.filter(d => !q || JSON.stringify(journal[d]).toLowerCase().includes(q));
+  $("#archiveList").innerHTML = hits.length ? hits.map(d => {
+    const e = journal[d];
+    return `<button class="entry" data-go="${d}"><div class="d">${esc(shortDate(d))}</div>
+      <div class="f">${esc(e.feast || "")}${e.gospel ? ` · ${esc(e.gospel)}` : ""}</div>
+      <div class="w">${esc(e.word ? "“" + e.word + "”" : (e.meditatio || e.oratio || "").slice(0,90))}</div></button>`;
+  }).join("") : `<p class="status">${days.length ? "No reflections match." : "Your reflections will appear here."}</p>`;
+}
+$("#archiveSearch").addEventListener("input", renderArchive);
+document.addEventListener("click", ev => {
+  const go = ev.target.closest("[data-go]");
+  if (go) { document.querySelectorAll("dialog[open]").forEach(d => d.close()); setTab("journal"); showDay(go.dataset.go); }
+  const close = ev.target.closest("[data-close]");
+  if (close) close.closest("dialog").close();
+});
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", ev => { if (ev.target === d) d.close(); }));
+
+/* ---------- Menu actions ---------- */
+$("#mCopyAll").onclick = () => {
+  const t = journalText(); if (!t) { dataStatus("There are no reflections to copy yet."); return; }
+  copyText(t, dataStatus);
+};
+$("#mSaveTxt").onclick = () => {
+  const t = journalText(); if (!t) { dataStatus("There are no reflections to save yet."); return; }
+  download(`Lamp-journal-${isoOf(todayYmd())}.txt`, t, "text/plain;charset=utf-8"); dataStatus("Text file created.");
+};
+$("#mBackup").onclick = () => {
+  download(`Lamp-backup-${isoOf(todayYmd())}.json`,
+    JSON.stringify({app:"Lamp", version:1, exported:new Date().toISOString(), data:{journal, region}}, null, 2), "application/json");
+  dataStatus("Backup downloaded. The file isn't encrypted, so keep it somewhere private.");
+};
+$("#restoreFile").onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); const d = j.data || j;
+    if (j.app !== "Lamp" || !d || typeof d.journal !== "object") throw 0;
+    if (!confirm("Replace the reflections on this device with the backup?")) return;
+    journal = {};
+    for (const [day, e] of Object.entries(d.journal)) if (/^\d{8}$/.test(day) && e && typeof e === "object") journal[day] = e;
+    if (typeof d.region === "string" && d.region) { region = d.region; save(LS.region, region); }
+    persist(false); showDay(current); dataStatus("Backup restored.");
+  } catch { dataStatus("That file isn't a backup from this app."); }
+  finally { ev.target.value = ""; }
+};
+$("#mErase").onclick = () => {
+  if (!confirm("Erase all reflections on this device? This can't be undone.")) return;
+  if (!confirm("Are you sure? Consider downloading a backup first.")) return;
+  journal = {}; try { localStorage.removeItem(LS.journal); } catch {}
+  loadEntry(current); dataStatus("All reflections erased.");
+};
+$("#mPreload").onclick = async () => {
+  $("#dlgMenu").close(); toast("Saving the coming week…");
+  let ok = 0;
+  for (let i = 0; i < 7; i++) { try { await getReadings(addDays(todayYmd(), i)); ok++; } catch {} }
+  toast(ok ? `Saved ${ok} day${ok === 1 ? "" : "s"} for offline use` : "Couldn't reach Universalis");
+};
+$("#btnRegion").onclick = () => {
+  const v = $("#regionInput").value.trim().replace(/[^A-Za-z0-9._-]/g, "");
+  if (!v) return;
+  region = v; save(LS.region, region); $("#dlgMenu").close(); showDay(current); toast(`Calendar: ${region}`);
+};
+
+/* ---------- Navigation & chrome ---------- */
+function setTab(t){
+  document.body.dataset.tab = t;
+  $("#tabReadings").setAttribute("aria-selected", t === "readings");
+  $("#tabJournal").setAttribute("aria-selected", t === "journal");
+}
+$("#tabReadings").onclick = () => setTab("readings");
+$("#tabJournal").onclick = () => setTab("journal");
+$("#prevDay").onclick = () => showDay(addDays(current, -1));
+$("#nextDay").onclick = () => showDay(addDays(current, 1));
+$("#btnToday").onclick = () => showDay(todayYmd());
+$("#btnSunday").onclick = () => { showDay(nextSunday()); toast("Next Sunday's readings"); };
+$("#dateLabel").onclick = () => { const p = $("#datePicker"); p.showPicker ? p.showPicker() : p.click(); };
+$("#datePicker").onchange = e => { if (e.target.value) showDay(e.target.value.replace(/-/g, "")); };
+$("#btnArchive").onclick = () => { renderArchive(); $("#dlgArchive").showModal(); };
+$("#uniShow").onchange = e => { uni.show = e.target.checked; save(LS.uni, uni); showDay(current); };
+$("#uniPkg").onchange = e => { uni.pkg = e.target.value; save(LS.uni, uni); showDay(current); };
+$("#btnMenu").onclick = () => { $("#regionInput").value = region; dataStatus("");
+  $("#uniShow").checked = uni.show; $("#uniPkg").value = uni.pkg; $("#dlgMenu").showModal(); };
+$("#btnAbout").onclick = () => $("#dlgAbout").showModal();
+$("#ver").textContent = VERSION;
+
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.content = t === "dark" ? "#16130f" : "#f6f1e7");
+}
+applyTheme(load(LS.theme, matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("#btnTheme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(t); save(LS.theme, t);
+};
+
+let toastTimer;
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// Swipe left/right on the readings to change day (single screen).
+let sx = null, sy = null;
+$("#readingsPane").addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+$("#readingsPane").addEventListener("touchend", e => {
+  if (sx == null || getSelection().toString()) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) showDay(addDays(current, dx < 0 ? 1 : -1));
+  sx = null;
+}, {passive:true});
+
+/* ---------- Start ---------- */
+pruneReadings();
+showDay(current);
+// Quietly save tomorrow's readings too, for mornings with poor signal.
+setTimeout(() => getReadings(addDays(todayYmd(), 1)).catch(() => {}), 4000);
+// Register straight away rather than on "load": a slow Universalis request would otherwise hold up the load event.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /* Lamp – service worker.
    Bump VERSION whenever any file changes so installed copies update. */
-const VERSION = "lamp-v1.3.0";
+const VERSION = "lamp-v1.5.0";
 // All the apps share one origin (keithintrinidad.github.io) and so one pool of caches:
 // only ever remove this app's own old caches, never another app's.
 const CACHE_PREFIX = "lamp-";
